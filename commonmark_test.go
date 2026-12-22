@@ -5,10 +5,10 @@ import (
 	"os"
 	"testing"
 
-	. "github.com/tats-u/goldmark-cjk-friendly/v2"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/renderer/html"
-	"github.com/yuin/goldmark/testutil"
+	. "github.com/tats-u/goldmark-cjk-friendly/v3"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/renderer/html"
+	"github.com/yuin/goldmark/v2/testutil"
 )
 
 type commonmarkSpecTestCase struct {
@@ -50,11 +50,9 @@ func TestSpec(t *testing.T) {
 			})
 		}
 	}
-	markdown := goldmark.New(goldmark.WithRendererOptions(
-		html.WithXHTML(),
-		html.WithUnsafe(),
-	), goldmark.WithExtensions(
-		CJKFriendlyEmphasis,
-	))
+	markdown := testutil.NewMarkdownToStringFunc(
+		parser.New(parser.WithExtensions(NewEmphasisParser())),
+		html.New(html.WithXHTML(), html.WithUnsafe()),
+	)
 	testutil.DoTestCases(markdown, cases, t)
 }

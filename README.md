@@ -1,64 +1,73 @@
 # goldmark-cjk-friendly
 
-[![https://pkg.go.dev/github.com/tats-u/goldmark-cjk-friendly/v2](https://pkg.go.dev/badge/github.com/tats-u/goldmark-cjk-friendly/v2.svg)](https://pkg.go.dev/github.com/tats-u/goldmark-cjk-friendly/v2)
-[![https://goreportcard.com/report/github.com/tats-u/goldmark-cjk-friendly/v2](https://goreportcard.com/badge/github.com/tats-u/goldmark-cjk-friendly/v2)](https://goreportcard.com/report/github.com/tats-u/goldmark-cjk-friendly/v2)
+[![https://pkg.go.dev/github.com/tats-u/goldmark-cjk-friendly/v3](https://pkg.go.dev/badge/github.com/tats-u/goldmark-cjk-friendly/v3.svg)](https://pkg.go.dev/github.com/tats-u/goldmark-cjk-friendly/v3)
+[![https://goreportcard.com/report/github.com/tats-u/goldmark-cjk-friendly/v3](https://goreportcard.com/badge/github.com/tats-u/goldmark-cjk-friendly/v3)](https://goreportcard.com/report/github.com/tats-u/goldmark-cjk-friendly/v3)
 [![Release](https://img.shields.io/github/release/tats-u/goldmark-cjk-friendly.svg)](https://github.com/tats-u/goldmark-cjk-friendly/releases)
 
 This is a port of [`remark-cjk-friendly` / `markdown-it-cjk-friendly`](https://github.com/tats-u/markdown-cjk-friendly) for [goldmark](https://github.com/yuin/goldmark) as an external extension.
 
 ## Usage
 
-```go
-package main
+v3 requires Go 1.25 or later and goldmark v2. For goldmark v1, use [goldmark-cjk-friendly/v2](https://pkg.go.dev/github.com/tats-u/goldmark-cjk-friendly/v2).
 
-import (
-    "github.com/yuin/goldmark"
-    "github.com/tats-u/goldmark-cjk-friendly/v2"
-)
-
-func main() {
-    md := goldmark.New(
-        goldmark.WithExtensions(
-            cjkfriendly.CJKFriendlyEmphasis,
-        ),
-    )
-}
+```sh
+go get github.com/tats-u/goldmark-cjk-friendly/v3
 ```
 
-- `CJKFriendlyEmphasis`: The basic extension without GFM strikethrough support
-- `CJKFriendlyEmphasisAndStrikethrough`: The basic extension with GFM strikethrough support. You do not need to add goldmark's `Strikethrough` extension if you use this extension.
-- `CJKFriendlyStrikethrough`: `CJKFriendlyEmphasisAndStrikethrough` - `CJKFriendlyEmphasis`. However, you do not need to prefer this extension to `CJKFriendlyEmphasisAndStrikethrough` since you will want to use `CJKFriendlyEmphasis` and `CJKFriendlyStrikethrough` together. Use this extension only if you want to switch between this extension and goldmark's plain `Strikethrough` extension.
-
-> [!IMPORTANT]
-> `/v2` here is required to use the latest version of this module.
-
-## Comparison with goldmark's CJK extension (`WithEscapedSpace`)
-
-Combining this extension with goldmark's CJK extension (`WithEscapedSpace`) is welcome. They are not mutually exclusive. If you meet a case that cannot be emphasized with this extension, you can rely on goldmark's CJK extension as a last resort:
-
-```md
-a\ **()**\ aあ**()**あ
-```
-
-This extension can handle the case `あ**()**あ`, but cannot handle the case `a**()**a` for the compatibility with the plain CommonMark. You can add `\ ` outside the emphasis marks to delegate the fix to goldmark's CJK extension.
+The following example enables both emphasis and strikethrough.
 
 ```go
 package main
 
 import (
-    "github.com/yuin/goldmark"
-    "github.com/yuin/goldmark/extension"
-    "github.com/tats-u/goldmark-cjk-friendly/v2"
+    "os"
+
+    "github.com/tats-u/goldmark-cjk-friendly/v3"
+    "github.com/yuin/goldmark/v2/extension"
+    "github.com/yuin/goldmark/v2/parser"
+    "github.com/yuin/goldmark/v2/renderer/html"
 )
 
 func main() {
-    md := goldmark.New(
-        goldmark.WithExtensions(
-            cjkfriendly.CJKFriendlyEmphasis,
-            extension.NewCJK(extension.WithEscapedSpace()), // or extension.CJK,
-        ),
-    )
+    p := parser.New(parser.WithExtensions(
+        cjkfriendly.NewEmphasisParser(),
+        cjkfriendly.NewStrikethroughParser(),
+    ))
+    r := html.New(html.WithExtensions(extension.NewStrikethroughHTMLRenderer()))
+
+    source := []byte("あ**()**い~~()~~う")
+    if err := r.Render(os.Stdout, source, p.Parse(source)); err != nil {
+        panic(err)
+    }
+    // Output: <p>あ<strong>()</strong>い<del>()</del>う</p>
 }
+```
+
+## Migrating from v2
+
+Change the module import suffix from `/v2` to `/v3` and add `/v2` to goldmark's import path.
+goldmark v2 configures parsers and renderers separately. Create new extensions for each parser and renderer.
+
+| v2 extension | v3 arguments to `parser.WithExtensions` | HTML renderer |
+| --- | --- | --- |
+| `CJKFriendlyEmphasis` | `cjkfriendly.NewEmphasisParser()` | `html.New()` |
+| `CJKFriendlyStrikethrough` | `cjkfriendly.NewStrikethroughParser()` | `html.New(html.WithExtensions(extension.NewStrikethroughHTMLRenderer()))` |
+| `CJKFriendlyEmphasisAndStrikethrough` | Both constructors | Same as strikethrough |
+
+If you used the low-level `NewCJKFriendlyEmphasisParser` or `NewCJKFriendlyStrikethroughParser`, the new constructors handle inline parser registration and priority for you.
+
+For full GFM support, add `extension.NewGFMParser()` alongside both parser extensions and use `extension.NewGFMHTMLRenderer()` in place of the standalone strikethrough renderer.
+
+## Escaped spaces
+
+This extension recognizes `あ**()**あ` and preserves CommonMark behavior for `a**()**a`.
+To emphasize punctuation between Latin letters, enable goldmark's escaped spaces and write `a\ **()**\ a`.
+
+```go
+p := parser.New(
+    parser.WithEscapedSpace(),
+    parser.WithExtensions(cjkfriendly.NewEmphasisParser()),
+)
 ```
 
 ## License
