@@ -3,19 +3,19 @@ package cjkfriendly_test
 import (
 	"testing"
 
-	. "github.com/tats-u/goldmark-cjk-friendly/v2"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/renderer/html"
-	"github.com/yuin/goldmark/testutil"
+	. "github.com/tats-u/goldmark-cjk-friendly/v3"
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/extension"
+	east "github.com/yuin/goldmark/v2/extension/ast"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/renderer/html"
+	"github.com/yuin/goldmark/v2/testutil"
 )
 
 func TestCJKFriendlyEmphasisWithGFM(t *testing.T) {
-	markdown := goldmark.New(goldmark.WithRendererOptions(
-		html.WithXHTML(),
-		html.WithUnsafe(),
-	),
-		goldmark.WithExtensions(CJKFriendlyEmphasisAndStrikethrough),
+	markdown := testutil.NewMarkdownToStringFunc(
+		parser.New(parser.WithExtensions(NewEmphasisParser(), NewStrikethroughParser())),
+		html.New(html.WithXHTML(), html.WithUnsafe(), html.WithExtensions(extension.NewStrikethroughHTMLRenderer())),
 	)
 	no := 1
 	testutil.DoTestCase(
@@ -31,11 +31,9 @@ func TestCJKFriendlyEmphasisWithGFM(t *testing.T) {
 }
 
 func TestCJKFriendlyEmphasisWithEscapedSpaceAndGFM(t *testing.T) {
-	markdown := goldmark.New(goldmark.WithRendererOptions(
-		html.WithXHTML(),
-		html.WithUnsafe(),
-	),
-		goldmark.WithExtensions(extension.NewCJK(extension.WithEscapedSpace()), CJKFriendlyEmphasisAndStrikethrough),
+	markdown := testutil.NewMarkdownToStringFunc(
+		parser.New(parser.WithEscapedSpace(), parser.WithExtensions(NewEmphasisParser(), NewStrikethroughParser())),
+		html.New(html.WithXHTML(), html.WithUnsafe(), html.WithExtensions(extension.NewStrikethroughHTMLRenderer())),
 	)
 	no := 1
 	testutil.DoTestCase(
@@ -48,4 +46,39 @@ func TestCJKFriendlyEmphasisWithEscapedSpaceAndGFM(t *testing.T) {
 		},
 		t,
 	)
+}
+
+func TestGFMIntegration(t *testing.T) {
+	p := parser.New(parser.WithExtensions(extension.NewGFMParser(), NewEmphasisParser(), NewStrikethroughParser()))
+	markdown := testutil.NewMarkdownToStringFunc(p, html.New(html.WithExtensions(extension.NewGFMHTMLRenderer())))
+	testutil.DoTestCase(markdown, testutil.MarkdownTestCase{
+		No:       1,
+		Markdown: "あ~~**()**~~い~~()~~う",
+		Expected: "<p>あ<del><strong>()</strong></del>い<del>()</del>う</p>",
+	}, t)
+}
+
+func TestDelimiterPositions(t *testing.T) {
+	p := parser.New(parser.WithExtensions(NewEmphasisParser(), NewStrikethroughParser()))
+	doc := p.Parse([]byte("あ*()*い**()**う~~()~~え"))
+	node := doc.FirstChild().FirstChild()
+	for _, want := range []struct {
+		kind   ast.NodeKind
+		prefix string
+	}{
+		{ast.KindEmphasis, "あ"},
+		{ast.KindStrong, "あ*()*い"},
+		{east.KindStrikethrough, "あ*()*い**()**う"},
+	} {
+		for node != nil && node.Kind() == ast.KindText {
+			node = node.NextSibling()
+		}
+		if node == nil || node.Kind() != want.kind {
+			t.Fatalf("expected %s after %q, got %T", want.kind, want.prefix, node)
+		}
+		if node.Pos() != len(want.prefix) {
+			t.Errorf("%s position = %d, want %d", want.kind, node.Pos(), len(want.prefix))
+		}
+		node = node.NextSibling()
+	}
 }
