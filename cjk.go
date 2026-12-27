@@ -1,21 +1,16 @@
+// Package cjkfriendly extends Goldmark's emphasis and strikethrough rules for CJK text.
 package cjkfriendly
 
 import (
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/util"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/util"
 )
 
-type cjkFriendlyEmphasis struct {
+type inlineExtension struct {
+	inline parser.InlineParser
 }
 
-// CJKFriendlyEmphasis is a basic extension without GFM strikethrough support
-//
-// Use CJKFriendlyEmphasisAndStrikethrough instead if you need GFM strikethrough support
-var CJKFriendlyEmphasis = &cjkFriendlyEmphasis{}
-
-func (e *cjkFriendlyEmphasis) Extend(m goldmark.Markdown) {
-	m.Parser().AddOptions(parser.WithInlineParsers(
-		util.Prioritized(NewCJKFriendlyEmphasisParser(), 499),
-	))
+func (e *inlineExtension) ParserOptions(*parser.Config) []parser.Option {
+	// Run before Goldmark's CommonMark and GFM parsers at priority 500.
+	return []parser.Option{parser.WithInlineParsers(util.Prioritized(e.inline, 499))}
 }

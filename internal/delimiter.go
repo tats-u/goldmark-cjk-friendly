@@ -3,67 +3,59 @@ package internal
 import (
 	"unicode/utf8"
 
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/util"
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/text"
+	"github.com/yuin/goldmark/v2/util"
 )
 
-// ScanDelimiter scans a delimiter by given DelimiterProcessor.
-func ScanDelimiter(line []byte, before rune, minimum int, processor parser.DelimiterProcessor, getTwoBeforeFromBeforeSize func(int) (rune, bool)) *parser.Delimiter {
-	i := 0
-	c := line[i]
-	j := i
-	if !processor.IsDelimiter(c) {
+// ParseDelimiter implements parser.ParseDelimiterFunc with CJK flanking rules.
+func ParseDelimiter(block text.Reader, minimum int, processor parser.DelimiterProcessor, pc parser.Context) ast.Node {
+	line, segment := block.PeekLine()
+	if len(line) == 0 || !processor.IsDelimiter(line[0]) {
 		return nil
 	}
-	for ; j < len(line) && c == line[j]; j++ {
+	c := line[0]
+	n := 1
+	for n < len(line) && line[n] == c {
+		n++
 	}
-	if (j - i) >= minimum {
-		after := rune(' ')
-		if j != len(line) {
-			after = util.ToRune(line, j)
-		}
-
-		var canOpen, canClose bool
-		beforeIsPunctuation := util.IsPunctRune(before)
-		beforeIsWhitespace := util.IsSpaceRune(before)
-		afterIsPunctuation := util.IsPunctRune(after)
-		afterIsWhitespace := util.IsSpaceRune(after)
-
-		var isLeft bool
-		var isRight bool
-
-		// Start CJK friendly emphasis process
-		isPreviousCJKAmbiguousPunct := false
-		hasTwoBefore := false
-		if IsNonEmojiGeneralPurposeVS(before) {
-			beforeBytes := utf8.RuneLen(before)
-			if beforeBytes >= 1 {
-				var twoBefore rune
-				if twoBefore, hasTwoBefore = getTwoBeforeFromBeforeSize(beforeBytes); hasTwoBefore {
-					isPreviousCJKAmbiguousPunct = IsCJKAmbiguousPunctuation(twoBefore, before)
-					beforeIsPunctuation = util.IsPunctRune(twoBefore)
-					before = twoBefore
-				}
-			}
-		}
-		beforeIsCJK := isPreviousCJKAmbiguousPunct || IsCJK(before) || (!hasTwoBefore && IsIdeographicVS(before))
-		afterIsCJK := IsCJK(after)
-		beforeIsNonCJKPunctuation := beforeIsPunctuation && !beforeIsCJK
-		afterIsNonCJKPunctuation := afterIsPunctuation && !afterIsCJK
-		isLeft = !afterIsWhitespace &&
-			(!afterIsNonCJKPunctuation || beforeIsWhitespace || beforeIsCJK || beforeIsNonCJKPunctuation)
-		isRight = !beforeIsWhitespace &&
-			(!beforeIsNonCJKPunctuation || afterIsWhitespace || afterIsCJK || afterIsNonCJKPunctuation)
-		// End CJK friendly emphasis process
-
-		if line[i] == '_' {
-			canOpen = isLeft && (!isRight || beforeIsPunctuation)
-			canClose = isRight && (!isLeft || afterIsPunctuation)
-		} else {
-			canOpen = isLeft
-			canClose = isRight
-		}
-		return parser.NewDelimiter(canOpen, canClose, j-i, c, processor)
+	if n < minimum {
+		return nil
 	}
-	return nil
+	before := block.PrecedingCharacter()
+	after := rune(' ')
+	if n < len(line) {
+		after = util.ToRune(line, n)
+	}
+
+	// A variation selector can change how the preceding punctuation is classified.
+	beforeIsWhitespace := util.IsSpaceRune(before)
+	beforeIsCJK := IsIdeographicVS(before)
+	if IsNonEmojiGeneralPurposeVS(before) {
+		if base, ok := PrecedingToRune(block.Source(), segment.Start-utf8.RuneLen(before)); ok {
+			beforeIsCJK = IsCJKAmbiguousPunctuation(base, before)
+			before = base
+		}
+	}
+	beforeIsCJK = beforeIsCJK || IsCJK(before)
+	afterIsCJK := IsCJK(after)
+	beforeIsPunctuation := util.IsPunctRune(before)
+	afterIsPunctuation := util.IsPunctRune(after)
+	afterIsWhitespace := util.IsSpaceRune(after)
+
+	left := !afterIsWhitespace &&
+		(!afterIsPunctuation || afterIsCJK || beforeIsWhitespace || beforeIsCJK || beforeIsPunctuation)
+	right := !beforeIsWhitespace &&
+		(!beforeIsPunctuation || beforeIsCJK || afterIsWhitespace || afterIsCJK || afterIsPunctuation)
+	canOpen, canClose := left, right
+	if c == '_' {
+		canOpen = left && (!right || beforeIsPunctuation)
+		canClose = right && (!left || afterIsPunctuation)
+	}
+	node := parser.NewDelimiter(canOpen, canClose, n, c, processor)
+	node.Value = text.NewSingleLineValueFromSegment(segment.WithStop(segment.Start+n), block.Decoder())
+	block.Advance(n)
+	pc.PushDelimiter(node)
+	return node
 }

@@ -3,19 +3,17 @@ package cjkfriendly_test
 import (
 	"testing"
 
-	. "github.com/tats-u/goldmark-cjk-friendly/v2"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/renderer/html"
-	"github.com/yuin/goldmark/testutil"
+	. "github.com/tats-u/goldmark-cjk-friendly/v3"
+	"github.com/yuin/goldmark/v2/extension"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/renderer/html"
+	"github.com/yuin/goldmark/v2/testutil"
 )
 
 func TestCJKFriendlyEmphasis(t *testing.T) {
-	markdown := goldmark.New(goldmark.WithRendererOptions(
-		html.WithXHTML(),
-		html.WithUnsafe(),
-	),
-		goldmark.WithExtensions(CJKFriendlyEmphasis),
+	markdown := testutil.NewMarkdownToStringFunc(
+		parser.New(parser.WithExtensions(NewEmphasisParser())),
+		html.New(html.WithXHTML(), html.WithUnsafe()),
 	)
 	no := 1
 	testutil.DoTestCase(
@@ -152,11 +150,9 @@ func TestCJKFriendlyEmphasis(t *testing.T) {
 }
 
 func TestCJKFriendlyStrikethrough(t *testing.T) {
-	markdown := goldmark.New(goldmark.WithRendererOptions(
-		html.WithXHTML(),
-		html.WithUnsafe(),
-	),
-		goldmark.WithExtensions(CJKFriendlyStrikethrough),
+	markdown := testutil.NewMarkdownToStringFunc(
+		parser.New(parser.WithExtensions(NewStrikethroughParser())),
+		html.New(html.WithXHTML(), html.WithUnsafe(), html.WithExtensions(extension.NewStrikethroughHTMLRenderer())),
 	)
 	no := 1
 	testutil.DoTestCase(
@@ -194,11 +190,9 @@ func TestCJKFriendlyStrikethrough(t *testing.T) {
 }
 
 func TestCJKFriendlyEmphasisWithEscapedSpace(t *testing.T) {
-	markdown := goldmark.New(goldmark.WithRendererOptions(
-		html.WithXHTML(),
-		html.WithUnsafe(),
-	),
-		goldmark.WithExtensions(extension.NewCJK(extension.WithEscapedSpace()), CJKFriendlyEmphasis),
+	markdown := testutil.NewMarkdownToStringFunc(
+		parser.New(parser.WithEscapedSpace(), parser.WithExtensions(NewEmphasisParser())),
+		html.New(html.WithXHTML(), html.WithUnsafe()),
 	)
 	no := 1
 	testutil.DoTestCase(
