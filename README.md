@@ -14,7 +14,7 @@ v3 requires Go 1.25 or later and goldmark v2. For goldmark v1, use [goldmark-cjk
 go get github.com/tats-u/goldmark-cjk-friendly/v3
 ```
 
-The following example enables both emphasis and strikethrough.
+This example enables GitHub Flavored Markdown (GFM) with CJK-friendly emphasis and strikethrough.
 
 ```go
 package main
@@ -30,10 +30,13 @@ import (
 
 func main() {
     p := parser.New(parser.WithExtensions(
+        extension.NewGFMParser(), // Remove this line if you don't need GFM.
         cjkfriendly.NewEmphasisParser(),
         cjkfriendly.NewStrikethroughParser(),
     ))
-    r := html.New(html.WithExtensions(extension.NewStrikethroughHTMLRenderer()))
+    r := html.New(html.WithExtensions(
+        extension.NewGFMHTMLRenderer(), // Without GFM, use extension.NewStrikethroughHTMLRenderer() instead.
+    ))
 
     source := []byte("あ**()**い~~()~~う")
     if err := r.Render(os.Stdout, source, p.Parse(source)); err != nil {
@@ -55,8 +58,6 @@ goldmark v2 configures parsers and renderers separately. Create new extensions f
 | `CJKFriendlyEmphasisAndStrikethrough` | Both constructors | Same as strikethrough |
 
 If you used the low-level `NewCJKFriendlyEmphasisParser` or `NewCJKFriendlyStrikethroughParser`, the new constructors handle inline parser registration and priority for you.
-
-For full GFM support, add `extension.NewGFMParser()` alongside both parser extensions and use `extension.NewGFMHTMLRenderer()` in place of the standalone strikethrough renderer.
 
 ## Escaped spaces
 
