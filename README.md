@@ -32,10 +32,12 @@ func main() {
     p := parser.New(parser.WithExtensions(
         extension.NewGFMParser(), // Remove this line if you don't need GFM.
         cjkfriendly.NewEmphasisParser(),
-        cjkfriendly.NewStrikethroughParser(),
+        cjkfriendly.NewStrikethroughParser(), // Remove if you only need CJK-friendly emphasis.
     ))
     r := html.New(html.WithExtensions(
-        extension.NewGFMHTMLRenderer(), // Without GFM, use extension.NewStrikethroughHTMLRenderer() instead.
+        // Without GFM, omit the next line or use extension.NewStrikethroughHTMLRenderer()
+        // to keep strikethrough.
+        extension.NewGFMHTMLRenderer(),
     ))
 
     source := []byte("あ**()**い~~()~~う")
@@ -45,6 +47,9 @@ func main() {
     // Output: <p>あ<strong>()</strong>い<del>()</del>う</p>
 }
 ```
+
+If you omit both GFM and strikethrough, use `html.New()` and remove the `extension` import.
+With GFM enabled, omitting `cjkfriendly.NewStrikethroughParser()` keeps goldmark's standard strikethrough rules.
 
 ## Migrating from v2
 
@@ -67,8 +72,17 @@ To emphasize punctuation between Latin letters, enable goldmark's escaped spaces
 ```go
 p := parser.New(
     parser.WithEscapedSpace(),
-    parser.WithExtensions(cjkfriendly.NewEmphasisParser()),
+    parser.WithExtensions(
+        extension.NewGFMParser(), // Remove this line if you don't need GFM.
+        cjkfriendly.NewEmphasisParser(),
+        cjkfriendly.NewStrikethroughParser(), // Remove if you only need CJK-friendly emphasis.
+    ),
 )
+r := html.New(html.WithExtensions(
+    // Without GFM, omit the next line or use extension.NewStrikethroughHTMLRenderer()
+    // to keep strikethrough.
+    extension.NewGFMHTMLRenderer(),
+))
 ```
 
 ## License
